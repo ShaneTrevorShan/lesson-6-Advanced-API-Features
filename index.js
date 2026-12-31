@@ -131,6 +131,12 @@ async function getAllPostsV1(req, res) {
     res.status(500).json({ error: 'Something went wrong' });
   }
 }
+
+const SORTABLE_FIELDS = {
+  created_at: "abc_posts.created_at",
+  title: "abc_posts.title"
+};
+
 async function getAllPostsV2(req, res, next) {
   try {
     let page = parseInt(req.query.page, 10);
@@ -141,7 +147,7 @@ async function getAllPostsV2(req, res, next) {
 
     const offset = (page - 1) * limit;
 
-    const { author } = req.query;
+    const { author, sort, order } = req.query;
     const conditions = [];
     const values = [];
     if (author) {
@@ -157,8 +163,12 @@ async function getAllPostsV2(req, res, next) {
       ourFilter = "";
     }
 
+    const selectedColumn = SORTABLE_FIELDS[sort] ? sort : "created_at";
+    const sortColumn = SORTABLE_FIELDS[selectedColumn];
+    const sortOrder = String(order).toLowerCase() === "asc" ? "ASC" : "DESC";
+
     const countResult = await pool.query
-      (`SELECT COUNT(*) FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_user.id ${ourFilter}`,
+      (`SELECT COUNT(*) FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_users.id ${ourFilter}`,
         values);
     const totalCount = parseInt(countResult.rows[0].count, 10);
 
@@ -173,10 +183,13 @@ async function getAllPostsV2(req, res, next) {
               abc_users.id AS author_id, abc_users.username AS author_username
        FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_users.id
        ${ourFilter}
-       ORDER BY abc_posts.created_at DESC 
+       ORDER BY ${sortColumn} ${sortOrder} 
        LIMIT ${attachedLimit} OFFSET ${attachedOffset}`, values
     );
-    sendSuccess(res, result.rows, { page, limit, totalCount, totalPages: Math.ceil(totalCount / limit) });
+    sendSuccess(res, result.rows, {
+      page, limit, totalCount, totalPages: Math.ceil(totalCount / limit),
+      sort: selectedColumn, order: sortOrder.toLowerCase()
+    });
   } catch (err) {
     next(err);
   }
