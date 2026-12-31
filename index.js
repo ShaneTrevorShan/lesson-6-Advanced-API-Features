@@ -141,6 +141,9 @@ async function getAllPostsV2(req, res, next) {
 
     const offset = (page - 1) - limit;
 
+    const countResult = await pool.query("SELECT COUNT(*) FROM abc_posts");
+    const totalCount = parseInt(countResult.rows[0].count, 10)
+
     const result = await pool.query(
       `SELECT abc_posts.id, abc_posts.title, abc_posts.content, abc_posts.created_at,
               abc_users.id AS author_id, abc_users.username AS author_username
@@ -148,7 +151,7 @@ async function getAllPostsV2(req, res, next) {
        ORDER BY posts.created_at DESC 
        LIMIT $1 OFFSET $2`, [limit, offset]
     );
-    sendSuccess(res, result.rows, { count: result.rows.length });
+    sendSuccess(res, result.rows, { page, limit, totalCount, totalPages: Math.ceil(totalCount / limit) });
   } catch (err) {
     next(err);
   }
