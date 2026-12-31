@@ -149,15 +149,32 @@ async function getAllPostsV2(req, res, next) {
       conditions.push(`abc_users.username = $${values.length}`);
     }
 
-    const countResult = await pool.query("SELECT COUNT(*) FROM abc_posts");
-    const totalCount = parseInt(countResult.rows[0].count, 10)
+    let ourFilter;
+    if (conditions.length >= 1) {
+      ourFilter = `WHERE ${conditions.join(" AND ")}`;
+    }
+    else {
+      ourFilter = "";
+    }
+
+    const countResult = await pool.query
+      (`SELECT COUNT(*) FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_user.id ${ourFilter}`,
+        values);
+    const totalCount = parseInt(countResult.rows[0].count, 10);
+
+    values.push(limit);
+    const attachedLimit = `$${values.length}`;
+
+    values.push(offset);
+    const attachedOffset = `$${values.length}`;
 
     const result = await pool.query(
       `SELECT abc_posts.id, abc_posts.title, abc_posts.content, abc_posts.created_at,
               abc_users.id AS author_id, abc_users.username AS author_username
        FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_users.id
+       ${ourFilter}
        ORDER BY abc_posts.created_at DESC 
-       LIMIT $1 OFFSET $2`, [limit, offset]
+       LIMIT ${attachedLimit} OFFSET ${attachedOffset}`, values
     );
     sendSuccess(res, result.rows, { page, limit, totalCount, totalPages: Math.ceil(totalCount / limit) });
   } catch (err) {
