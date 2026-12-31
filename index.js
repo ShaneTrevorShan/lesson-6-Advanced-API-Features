@@ -139,11 +139,14 @@ async function getAllPostsV2(req, res, next) {
     if (!Number.isInteger(limit) || limit < 1) limit = 10;
     if (limit > 50) limit = 50;
 
+    const offset = (page - 1) - limit;
+
     const result = await pool.query(
       `SELECT abc_posts.id, abc_posts.title, abc_posts.content, abc_posts.created_at,
               abc_users.id AS author_id, abc_users.username AS author_username
        FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_users.id
-       ORDER BY posts.created_at DESC`
+       ORDER BY posts.created_at DESC 
+       LIMIT $1 OFFSET $2`, [limit, offset]
     );
     sendSuccess(res, result.rows, { count: result.rows.length });
   } catch (err) {
