@@ -147,12 +147,17 @@ async function getAllPostsV2(req, res, next) {
 
     const offset = (page - 1) * limit;
 
-    const { author, sort, order } = req.query;
+    const { author, sort, order, search } = req.query;
     const conditions = [];
     const values = [];
     if (author) {
       values.push(author);
       conditions.push(`abc_users.username = $${values.length}`);
+    }
+
+    if (search) {
+      values.push(`%${search}%`);
+      conditions.push(`(abc_posts.title ILIKE $${values.length} OR abc_posts.content ILIKE $${values.length})`);
     }
 
     let ourFilter;
